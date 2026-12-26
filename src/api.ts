@@ -9,9 +9,46 @@ export async function getItems(): Promise<Equipment[]> {
   return (await res.json()) as Equipment[];
 }
 
-// CP3 (ถ้า res.ok เป็น false ให้ throw ข้อความจาก server คือ body.message)
-//   - addRequest(name)              POST   /api/items             ส่ง { name }
-//   - borrowRequest(id, userId)     POST   /api/items/:id/borrow  ส่ง { userId }
-//   - returnRequest(id)             POST   /api/items/:id/return
-//   - removeRequest(id)             DELETE /api/items/:id
-//   ทำสำเร็จแล้ว server ตอบ 204 ไม่มีเนื้อหา (ยกเว้นเพิ่ม) จึงไม่ต้อง res.json()
+async function checkResponse(res: Response): Promise<void> {
+  if (res.ok) return;
+
+  const body: unknown = await res.json();
+  if (
+    typeof body === "object" &&
+    body !== null &&
+    "message" in body &&
+    typeof body.message === "string"
+  ) {
+    throw new Error(body.message);
+  }
+  throw new Error(`คำขอไม่สำเร็จ (${res.status})`);
+}
+
+export async function addRequest(name: string): Promise<Equipment> {
+  const res = await fetch("/api/items", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+  await checkResponse(res);
+  return (await res.json()) as Equipment;
+}
+
+export async function borrowRequest(id: number, userId: string): Promise<void> {
+  const res = await fetch(`/api/items/${id}/borrow`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ userId }),
+  });
+  await checkResponse(res);
+}
+
+export async function returnRequest(id: number): Promise<void> {
+  const res = await fetch(`/api/items/${id}/return`, { method: "POST" });
+  await checkResponse(res);
+}
+
+export async function removeRequest(id: number): Promise<void> {
+  const res = await fetch(`/api/items/${id}`, { method: "DELETE" });
+  await checkResponse(res);
+}
